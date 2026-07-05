@@ -1,0 +1,50 @@
+{
+  "Dining": [
+    "Restaurant",
+    "Cafe",
+    "Fast Food"
+  ],
+  "Education": [
+    "Course",
+    "Books"
+  ],
+  "Entertainment": [
+    "Movie",
+    "Concert",
+    "Streaming"
+  ],
+  "Groceries": [
+    "Grocery",
+    "Supermarket",
+    "Organic",
+    "Bakery"
+  ],
+  "Healthcare": [
+    "Pharmacy",
+    "Clinic"
+  ],
+  "Home": [
+    "Furniture",
+    "Appliances"
+  ],
+  "Shopping": [
+    "Clothing",
+    "Electronics",
+    "Accessories"
+  ],
+  "Transportation": [
+    "Cab",
+    "Metro",
+    "Bus"
+  ],
+  "Travel": [
+    "Flight",
+    "Hotel",
+    "Taxi"
+  ],
+  "Utilities": [
+    "Electricity",
+    "Internet",
+    "Gas"
+  ]
+}
