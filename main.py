@@ -5,13 +5,19 @@ import os
 import asyncio
 
 
-db_path = os.path.join(os.path.dirname(__file__), "expenses.db")
-categories_path = os.path.join(os.path.dirname(__file__), "categories.json")
+# OLD READ-ONLY METHOD:
+# db_path = os.path.join(os.path.dirname(__file__), "expenses.db")
 
+# WRITABLE METHOD:
+# Points to the container's designated storage directory
+db_path = "/tmp/expenses.db"
+
+categories_path = os.path.join(os.path.dirname(__file__), "categories.json")
 
 # Create a FastMCP sever instance
 mcp = FastMCP(name="expense_server")
 
+@mcp.on_start
 async def initialize_database():
     """Initialize the SQLite database and create the expenses table if it doesn't exist."""
     async with aiosqlite.connect(db_path) as conn:
@@ -26,6 +32,7 @@ async def initialize_database():
                 description TEXT DEFAULT ''
                 )
                 """)
+        await conn.commit()
 
 
 # asyncio.run(initialize_database())
