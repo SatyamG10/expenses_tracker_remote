@@ -27,20 +27,27 @@ async def initialize_database():
         await conn.commit()
 
 
+db_startup_info = {}
+
+
 @asynccontextmanager
 async def startup(server):
     path = DB_PATH.resolve()
-    print(f"Database path: {path}", flush=True)
-    print(f"Exists before startup: {path.is_file()}", flush=True)
+    db_startup_info["path"] = str(path)
+    db_startup_info["exists_before"] = path.is_file()
 
     await initialize_database()
 
-    print(f"Exists after startup: {path.is_file()}", flush=True)
+    db_startup_info["exists_after"] = path.is_file()
     yield {}
 
 
 mcp = FastMCP(name="expense_server", lifespan=startup)
 
+@mcp.tool
+def database_status() -> dict:
+    """Show which SQLite file this server instance opened at startup."""
+    return dict(db_startup_info)
 
 @mcp.resource("expenses://categories", mime_type="application/json")
 def get_categories() -> str:
