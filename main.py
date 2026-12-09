@@ -29,7 +29,13 @@ async def initialize_database():
 
 @asynccontextmanager
 async def startup(server):
+    path = DB_PATH.resolve()
+    print(f"Database path: {path}", flush=True)
+    print(f"Exists before startup: {path.is_file()}", flush=True)
+
     await initialize_database()
+
+    print(f"Exists after startup: {path.is_file()}", flush=True)
     yield {}
 
 
