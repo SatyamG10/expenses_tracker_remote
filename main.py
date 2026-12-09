@@ -7,12 +7,17 @@ from fastmcp import FastMCP
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = Path(os.environ.get("EXPENSES_DB_PATH", BASE_DIR / "expenses.db"))
 CATEGORIES_PATH = BASE_DIR / "categories.json"
+
+# Temporary default for testing writes on the hosted server.
+configured_db_path = os.environ.get("EXPENSES_DB_PATH")
+DB_PATH = Path(configured_db_path or "/tmp/expenses-write-test.db").resolve()
+
+db_startup_info = {}
 
 
 async def initialize_database():
-    """Create the expenses table if this database is new."""
+    """Create the expenses table if it does not already exist."""
     async with aiosqlite.connect(DB_PATH) as conn:
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS expenses (
@@ -27,27 +32,29 @@ async def initialize_database():
         await conn.commit()
 
 
-db_startup_info = {}
-
-
 @asynccontextmanager
 async def startup(server):
-    path = DB_PATH.resolve()
-    db_startup_info["path"] = str(path)
-    db_startup_info["exists_before"] = path.is_file()
+    """Record which database this server instance opens at startup."""
+    db_startup_info["path"] = str(DB_PATH)
+    db_startup_info["path_source"] = (
+        "EXPENSES_DB_PATH" if configured_db_path else "temporary default"
+    )
+    db_startup_info["exists_before"] = DB_PATH.is_file()
 
     await initialize_database()
 
-    db_startup_info["exists_after"] = path.is_file()
+    db_startup_info["exists_after"] = DB_PATH.is_file()
     yield {}
 
 
 mcp = FastMCP(name="expense_server", lifespan=startup)
 
+
 @mcp.tool
 def database_status() -> dict:
-    """Show which SQLite file this server instance opened at startup."""
+    """Show the database path and whether the file existed at startup."""
     return dict(db_startup_info)
+
 
 @mcp.resource("expenses://categories", mime_type="application/json")
 def get_categories() -> str:
@@ -82,7 +89,7 @@ async def list_expenses(
     end_date: str,
     category: str | None = None,
 ) -> list[dict]:
-    """List expenses in an inclusive YYYY-MM-DD date range, optionally by category."""
+    """List expenses in an inclusive YYYY-MM-DD date range."""
     query = "SELECT * FROM expenses WHERE date BETWEEN ? AND ?"
     params = [start_date, end_date]
 
