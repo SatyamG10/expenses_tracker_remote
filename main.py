@@ -1,22 +1,37 @@
-import random
-from fastmcp import FastMCP
-import aiosqlite
 import os
-import asyncio
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import aiosqlite
+from fastmcp import FastMCP
+
+BASE_DIR = Path(__file__).resolve().parent
+db_path = Path(os.environ.get("EXPENSES_DB_PATH", str(BASE_DIR / "expenses.db")))
+categories_path = BASE_DIR / "categories.json"
 
 
-# OLD READ-ONLY METHOD:
-db_path = os.path.join(os.path.dirname(__file__), "expenses.db")
-categories_path = os.path.join(os.path.dirname(__file__), "categories.json")
+async def initialize_database():
+    async with aiosqlite.connect(db_path) as conn:
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS expenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                date TEXT NOT NULL,
+                amount REAL NOT NULL,
+                category TEXT NOT NULL,
+                subcategory TEXT NOT NULL,
+                description TEXT DEFAULT ''
+            )
+        """)
+        await conn.commit()
 
-# NEW WRITABLE METHOD:
-# Points to the container's designated storage directory
-# db_path = "/tmp/expenses.db"
 
-categories_path = os.path.join(os.path.dirname(__file__), "categories.json")
+@asynccontextmanager
+async def startup(server):
+    await initialize_database()
+    yield {}
 
-# Create a FastMCP sever instance
-mcp = FastMCP(name="expense_server")
+
+mcp = FastMCP(name="expense_server", lifespan=startup)
 
 async def initialize_database():
     """Initialize the SQLite database and create the expenses table if it doesn't exist."""
@@ -67,9 +82,9 @@ async def list_expenses(start_date: str, end_date: str, category: str =None) -> 
         if category:
             query += " and category = ?"
         params = [start_date, end_date, category] if category else [start_date, end_date]
-        await cursor.execute(query, params)
-        cols = [columns[0] for columns in cursor.description]
-        return [dict(zip(cols,i)) for i in cursor.fetchall()]
+        cols = [column[0] for column in cursor.description]
+        rows = await cursor.fetchall()
+        return [dict(zip(cols, row)) for row in rows]
 
 
 @mcp.tool
@@ -87,11 +102,11 @@ async def summarize_expenses(start_date: str, end_date: str, category: str = Non
             query += " and category = ?"
             params.append(category)
 
-        query += "group by category order by category ASC"
+        query += " GROUP BY category ORDER BY category ASC"
 
-        await cursor.execute(query, params)
-        cols = [columns[0] for columns in cursor.description]
-        return [dict(zip(cols,i)) for i in cursor.fetchall()]
+        cols = [column[0] for column in cursor.description]
+        rows = await cursor.fetchall()
+        return [dict(zip(cols, row)) for row in rows]
 
 
 @mcp.tool
@@ -109,6 +124,6 @@ async def edit_expense(expense_id: int, new_amount: float) -> dict:
 
 
 if __name__ == "__main__":
-    asyncio.run(mcp.run(transport="http", host = "0.0.0.0", port = 8000))
+    mcp.run(transport="http", host="0.0.0.0", port=8000)
 
 
